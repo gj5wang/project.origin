@@ -5,8 +5,7 @@ import { useEffect, useRef } from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
 
-// Import GLTFLoader using the correct path for newer three.js
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 interface Model {
   id: string;

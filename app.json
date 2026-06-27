@@ -37,8 +37,28 @@
           }
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ProjectOrigin uses the camera to identify Chinese cultural objects around you.",
+          "microphonePermission": "ProjectOrigin uses the microphone to support audio playback features."
+        }
+      ],
+      [
+        "expo-av",
+        {
+          "microphonePermission": "ProjectOrigin uses the microphone to support audio playback features."
+        }
+      ]
     ],
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "ProjectOrigin uses the camera to identify Chinese cultural objects around you.",
+        "NSMicrophoneUsageDescription": "ProjectOrigin uses the microphone to support audio playback features."
+      }
+    },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
