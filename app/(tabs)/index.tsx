@@ -4,6 +4,7 @@ import { ZCOOLKuaiLe_400Regular } from '@expo-google-fonts/zcool-kuaile';
 import { Audio } from 'expo-av';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFonts } from 'expo-font';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import * as Speech from 'expo-speech';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -83,21 +84,22 @@ export default function App() {
   // Controls whether folklore mode is active (shows 3D model + folklore story)
   const [showFolklore, setShowFolklore] = useState(false);
 
-  // Reset familiarity level to 0 every time the app starts
+  // Load familiarity level from storage on startup
   useEffect(() => {
-    setFamiliarityLevel(0);
+    AsyncStorage.getItem('familiarityLevel').then(val => {
+      if (val !== null) setFamiliarityLevel(parseInt(val, 10));
+    });
   }, []);
 
   // Handle familiarity button presses
   const handleFamiliarityChoice = (choice: FamiliarityChoice) => {
     setFamiliarityLevel(prev => {
-      if (choice === 'familiar') {
-        return Math.min(10, prev + 2); // Increase by 2, max 10
-      } else if (choice === 'unfamiliar') {
-        return Math.max(0, prev - 2); // Decrease by 2, min 0
-      }
-      // 'neutral' keeps the same level
-      return prev;
+      let next = prev;
+      if (choice === 'familiar') next = Math.min(20, prev + 1);
+      else if (choice === 'unfamiliar') next = Math.max(0, prev - 1);
+      AsyncStorage.setItem('familiarityLevel', String(next));
+      console.log(`📊 Familiarity: ${prev} → ${next} (${choice})`);
+      return next;
     });
   };
 

@@ -1,120 +1,92 @@
 # ᯓ★ ProjectOrigin
 
-An augmented reality app that helps you learn Mandarin Chinese by translating the cultural objects around you — in real time, through your camera.
-
-Point your phone at mooncakes, lanterns, dragon boat decorations, or any Chinese cultural object, and ProjectOrigin identifies it, gives you the Mandarin translation, pinyin pronunciation, and cultural context. Special items unlock 3D folklore models (Chang'e, lion dancers, dragon boats) you can rotate and explore in AR.
+This is an AR app that helps you learn Mandarin Chinese. You point your camera at stuff around you and it tells you the Chinese word for it, how to say it, and some cool history or cultural facts about it. If you scan something like a mooncake or a lantern it will also show a 3D model with the legend behind it.
 
 ---
 
-## Features
+## What it does
 
-- **Live AR scanning** — tap the camera view to identify any object in frame
-- **Mandarin + pinyin** — instant translation with pronunciation, read aloud via TTS
-- **Cultural context** — short write-ups on the item's role in Chinese culture
-- **Familiarity tracking** — rate each item (Unfamiliar / Neutral / Familiar) to adjust how much Mandarin appears in future descriptions
-- **Folklore mode** — special cultural items (mooncakes, lanterns, zongzi) reveal 3D models and the legends behind them
-- **VR mode** — split-screen view for Google Cardboard
-- **Onboarding** — proficiency, goals, and commitment screens to personalize the experience
+You tap the camera and it scans whatever is in front of you. It works for basically anything, not just Chinese cultural items. You can scan a cup, an apple, your phone, a plant, anything. It will give you the Chinese characters, the pinyin pronunciation, and say the word out loud. Then you can tap to see the cultural context. If the item has a legend (like mooncake, lantern, or dragon boat) you will see a 3D model you can rotate around.
 
 ---
 
-## Tech Stack
+## How the familiarity system works
 
-- **Expo SDK 54** with Expo Router v6 (file-based routing)
-- **React Native 0.81** (New Architecture enabled)
-- **NativeWind v4** for Tailwind-style styling
-- **expo-camera** for live capture
-- **expo-av** for TTS audio playback
-- **expo-gl + expo-three** for WebGL 3D model rendering (GLB/GLTF)
-- **react-native-reanimated v4** for animations
-- **Google Gemini API** (via backend) for object recognition and cultural context
-- **Railway** backend for `/api/scan`, `/api/tts`, and `/api/definition` endpoints
+After each scan you see three buttons: Unfamiliar, Neutral, and Familiar. Pressing them changes your familiarity level which goes from 0 to 20. The app saves your level so it carries over every time you open the app. The higher your level gets the more Chinese shows up in the descriptions instead of English.
+
+This is what each level looks like:
+
+| Level | Stage | What you see |
+|-------|-------|--------------|
+| 0 to 2 | Beginner | Everything is in English |
+| 3 to 6 | Beginner Plus | English with 1 or 2 Chinese words thrown in like "The 红包 (hóng bāo) is a red envelope" |
+| 7 to 10 | Intermediate | Mostly English but with 3 to 5 Chinese words mixed in with pinyin |
+| 11 to 15 | Intermediate High | Half Chinese half English sentences mixed together |
+| 16 to 20 | Advanced | Almost all Chinese with a little English in parentheses to help |
+
+So the more you press Familiar the more Chinese you will see in descriptions. If something is too hard you press Unfamiliar and it steps back a little. Your progress saves so you do not have to start over every time.
 
 ---
 
-## Getting Started
+## Tech stack
 
-### Prerequisites
+- Expo SDK 54 with Expo Router v6 and React Native 0.81.5. 
+- NativeWind v4 for styling. expo-camera for scanning. 
+- expo-speech for saying the Chinese words out loud using the iOS voice. 
+- expo-gl and expo-three for the 3D models. 
+- Groq API with the llama-4-scout vision model for identifying objects and generating cultural context. 
+- AsyncStorage to save your familiarity level.
 
-- Node.js 18+
-- Expo CLI: `npm install -g expo`
-- iOS: Xcode + a physical device (camera required — simulator won't work)
-- Android: Android Studio emulator or physical device
+---
 
-### Install
+## How to run it
+
+You need Node.js 18 and a real iPhone since the camera does not work in the simulator.
 
 ```bash
 npm install
-```
-
-### Run (Expo Go / development build)
-
-```bash
 npx expo start
 ```
 
-> **Note:** Camera and 3D model features require a **development build**, not Expo Go. See below.
-
-### Development Build (recommended)
+Scan the QR code in Expo Go and it should work. If something looks broken after you change code run this instead:
 
 ```bash
-# iOS
-npx expo run:ios
-
-# Android
-npx expo run:android
+npx expo start --clear
 ```
-
-A development build is required because the app uses native modules (`expo-camera`, `expo-gl`, `expo-av`, `react-native-reanimated`) that aren't bundled in Expo Go.
 
 ---
 
-## Environment
+## API key
 
-The app talks to a backend at:
-
-```
-https://identitybackend-production-ebf0.up.railway.app
-```
-
-Endpoints used:
-- `POST /api/scan` — send base64 image + familiarity level, receive translation + cultural context
-- `POST /api/tts` — send Mandarin text, receive base64 MP3 audio
-- `POST /api/definition` — send English word, receive dictionary definition
-
-No `.env` file needed — the URL is hardcoded in `app/(tabs)/index.tsx` and `components/TranslationOverlay.tsx`.
+The app calls Groq directly from your phone, no backend needed. The API key is in services/groq.ts which is gitignored so it will not get pushed to GitHub. If you want to use your own key just replace GROQ_API_KEY in that file.
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
 app/
-  index.tsx              # Root redirect → onboarding
-  _layout.tsx            # Root layout (theme, splash screen)
-  (onboarding)/          # Welcome, proficiency, goals, commitment screens
+  _layout.tsx              # fonts and splash screen setup
+  (onboarding)/            # welcome and setup screens
   (tabs)/
-    index.tsx            # Main camera + AR screen
-    explore.tsx          # Explore tab (placeholder)
+    index.tsx              # main camera screen
 components/
-  GlOverlay.tsx          # WebGL 3D model renderer (expo-three)
-  TranslationOverlay.tsx # Translation card + familiarity buttons + folklore
-  WelcomeOverlay.tsx     # First-run camera overlay with Sunny mascot
-  SunnyChat.tsx          # AI chat with the Sunny mascot
+  GlOverlay.tsx            # 3D model viewer
+  TranslationOverlay.tsx   # the card that shows translation and buttons
+  WelcomeOverlay.tsx       # first time you open the app
+  SunnyChat.tsx            # chat with the Sunny mascot
 constants/
-  theme.ts               # Color palette
+  theme.ts                 # app colors
 services/
-  userPreferences.ts     # AsyncStorage-backed user prefs (proficiency, goals)
-  srs.ts                 # Spaced repetition system for vocabulary
-  analytics.ts           # Usage tracking
-objects/                 # GLB/GLTF 3D model files + textures
-assets/images/           # Icons, mascot images, button images
+  groq.ts                  # all the scanning and AI stuff (gitignored)
+  userPreferences.ts       # saves user settings
+  srs.ts                   # spaced repetition for vocab
+objects/                   # 3D model files
+assets/images/             # app icons and images
 ```
 
 ---
 
-## Notes
+## Adding new 3D models
 
-- After any change to `babel.config.js` or `app.json`, clear the Metro cache: `npx expo start --clear`
-- 3D models are in `objects/` — add new `.glb` files there and reference them in `(tabs)/index.tsx` under `FOLKLORE_CONTENT`
-- Familiarity level resets to 0 on each app launch (intentional — session-based immersion ramp-up)
+Put your .glb file and texture .jpg in the objects folder. Then add it to FOLKLORE_CONTENT in app/(tabs)/index.tsx and add the keyword to getFolkloreKey() and the models useMemo in the same file.
