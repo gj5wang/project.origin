@@ -33,6 +33,11 @@ yarn-error.*
 # local env files
 .env*.local
 
+# API keys — do not commit
+services/gemini.ts
+services/groq.ts
+services/elevenlabs.ts
+
 # typescript
 *.tsbuildinfo
 

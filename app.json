@@ -17,7 +17,12 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.heritagear"
+      "package": "com.anonymous.heritagear",
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS"
+      ]
     },
     "web": {
       "output": "static",
@@ -51,13 +56,15 @@
         {
           "microphonePermission": "ProjectOrigin uses the microphone to support audio playback features."
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "ios": {
       "infoPlist": {
         "NSCameraUsageDescription": "ProjectOrigin uses the camera to identify Chinese cultural objects around you.",
         "NSMicrophoneUsageDescription": "ProjectOrigin uses the microphone to support audio playback features."
-      }
+      },
+      "bundleIdentifier": "com.anonymous.heritagear"
     },
     "experiments": {
       "typedRoutes": true,

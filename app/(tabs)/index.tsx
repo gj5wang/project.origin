@@ -5,15 +5,14 @@ import { Audio } from 'expo-av';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFonts } from 'expo-font';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import * as Speech from 'expo-speech';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import GlOverlay from '../../components/GlOverlay';
 import TranslationOverlay, { FamiliarityChoice } from '../../components/TranslationOverlay';
 import WelcomeOverlay from '../../components/WelcomeOverlay';
 import { Colors } from '../../constants/theme';
-
-// Backend API URL
-const API_URL = 'https://identitybackend-production-ebf0.up.railway.app';
+import { scanImageWithGroq } from '../../services/groq';
 
 interface OverlayData {
   english: string;
@@ -163,7 +162,7 @@ export default function App() {
   useEffect(() => {
     // Set audio mode to allow silent camera capture
     Audio.setAudioModeAsync({
-      playsInSilentModeIOS: false,
+      playsInSilentModeIOS: true,
       allowsRecordingIOS: false,
       staysActiveInBackground: false,
     });
@@ -178,60 +177,38 @@ export default function App() {
     try {
       const photo = await cameraRef.current.takePictureAsync({
         base64: true,
-        quality: 0.8,
-        skipProcessing: false,
+        quality: 0.5,
+        skipProcessing: true,
       });
 
       if (!photo?.base64) {
-        throw new Error('No image data');
+        throw new Error('No image data captured');
       }
 
-      // Send to backend API with familiarity level and timeout
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
-
-      const response = await fetch(`${API_URL}/api/scan`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          image: photo.base64,
-          userId: 'default',
-          familiarityLevel: familiarityLevel, // 0-10 scale for Mandarin immersion
-        }),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timeoutId);
-
-      const data = await response.json();
-      console.log('API Response:', data); // Debug logging
-
-
-      if (!response.ok) {
-        // Show gentle error message
-        setOverlay({
-          translation: '',
-          pronunciation: '',
-          english: 'Nothing detected. Try again!',
-          culturalContext: '',
-        });
-        setIsScanning(false);
-        return;
-      }
-
+      const data = await scanImageWithGroq(photo.base64, familiarityLevel);
+      console.log('✅ Groq result:', JSON.stringify(data));
       setOverlay(data);
       setIsScanning(false);
+
+      // Speak the Chinese word immediately after scan
+      const toSpeak = data.translation || data.pronunciation;
+      if (toSpeak) {
+        console.log('🔊 Speaking:', toSpeak);
+        Speech.stop();
+        Speech.speak(toSpeak, {
+          language: 'zh-CN',
+          onStart: () => console.log('🔊 Speech started'),
+          onDone: () => console.log('🔊 Speech done'),
+          onError: (e) => console.error('🔊 Speech error:', e),
+        });
+      }
     } catch (error: any) {
-      console.error('Capture error:', error);
-      const errorMessage = error?.name === 'AbortError' 
-        ? 'Request timed out. Try again!' 
-        : 'Nothing detected. Try again!';
+      console.error('Scan error:', error?.message);
+      const isNotFound = error?.message?.includes('No Chinese cultural item') || error?.message?.includes('nothing found');
       setOverlay({
         translation: '',
         pronunciation: '',
-        english: errorMessage,
+        english: isNotFound ? 'Image too blurry. Try again!' : `Error: ${error?.message ?? 'unknown'}`,
         culturalContext: '',
       });
       setIsScanning(false);
@@ -357,7 +334,12 @@ export default function App() {
                 }}
                 onFamiliarityChoice={handleFamiliarityChoice}
                 folkloreContent={getFolkloreKey(overlay.english) ? FOLKLORE_CONTENT[getFolkloreKey(overlay.english)!] : null}
-                onFolklorePress={() => setShowFolklore(prev => !prev)}
+                onFolklorePress={() => {
+                  setShowFolklore(prev => {
+                    console.log('🌸 showFolklore toggling to:', !prev);
+                    return !prev;
+                  });
+                }}
                 showFolklore={showFolklore}
               />
             ) : (

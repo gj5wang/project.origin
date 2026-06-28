@@ -1,4 +1,4 @@
-import { Audio } from 'expo-av';
+import * as Speech from 'expo-speech';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -22,8 +22,6 @@ interface TranslationOverlayProps {
   showFolklore?: boolean;
 }
 
-const API_URL = 'https://identitybackend-production-ebf0.up.railway.app';
-
 export default function TranslationOverlay({
   translation,
   pronunciation,
@@ -46,11 +44,14 @@ export default function TranslationOverlay({
   // 0 = show translation, 1 = show cultural context, 2 = hide everything, 3 = show folklore
   const [viewState, setViewState] = useState(0);
 
+  // Speech is triggered from parent (index.tsx) immediately after scan completes
+
+  // Stop speech when dismissed
   useEffect(() => {
-    if (!isScanning && translation) {
-      playPronunciation(translation);
+    if (viewState === 2) {
+      Speech.stop();
     }
-  }, [translation, isScanning]);
+  }, [viewState]);
 
 
   useEffect(() => {
@@ -62,75 +63,15 @@ export default function TranslationOverlay({
     }
   }, [isScanning]);
 
-  const playPronunciation = async (text: string) => {
-    try {
-      const response = await fetch(`${API_URL}/api/tts`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-      });
-
-      if (!response.ok) {
-        console.error('TTS API error:', response.status);
-        return;
-      }
-
-      const data = await response.json();
-
-      if (!data.audio) {
-        console.error('No audio data in response');
-        return;
-      }
-
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: `data:audio/mpeg;base64,${data.audio}` }
-      );
-
-      await sound.playAsync();
-
-      sound.setOnPlaybackStatusUpdate((status) => {
-        if (status.isLoaded && status.didJustFinish) {
-          sound.unloadAsync();
-        }
-      });
-    } catch (error) {
-      console.error('Audio error:', error);
-      // Silently fail - don't crash the app if TTS fails
-    }
-  };
-
   const fetchDefinition = async () => {
     if (definition) {
-      // If definition is already loaded, close it
       setShowDefinition(false);
       setDefinition(null);
       return;
     }
-
-    setLoadingDefinition(true);
-    try {
-      const response = await fetch(`${API_URL}/api/definition`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ word: english }),
-      });
-
-      if (!response.ok) {
-        console.error('Definition API error:', response.status);
-        setLoadingDefinition(false);
-        return;
-      }
-
-      const data = await response.json();
-      setDefinition(data.definition || 'No definition available');
-      setShowDefinition(true);
-      setLoadingDefinition(false);
-    } catch (error) {
-      console.error('Definition fetch error:', error);
-      setDefinition('Unable to fetch definition');
-      setShowDefinition(true);
-      setLoadingDefinition(false);
-    }
+    // Definition lookup removed (backend offline) — tap English word to dismiss
+    setDefinition(english);
+    setShowDefinition(true);
   };
 
   if (isScanning) {
@@ -138,15 +79,25 @@ export default function TranslationOverlay({
   }
 
   const handleScreenTap = () => {
-    // If it's an error message, just dismiss immediately
     if (isErrorMessage) {
       onDismiss?.();
       return;
     }
-    // Only advance from translation (0) to cultural context (1)
-    // Cultural context stays until a familiarity button is pressed
     if (viewState === 0) {
+      // Translation → Cultural context (also speaks it via useEffect)
       setViewState(1);
+    } else if (viewState === 1) {
+      if (folkloreContent) {
+        // Cultural context → 3D legend
+        onFolklorePress?.();
+        setViewState(3);
+      } else {
+        onDismiss?.();
+      }
+    } else if (viewState === 3) {
+      // Legend → dismiss
+      onFolklorePress?.();
+      onDismiss?.();
     }
   };
 
@@ -177,6 +128,7 @@ export default function TranslationOverlay({
           <>
             <Text style={styles.translation}>{translation}</Text>
             <Text style={styles.pinyin}>{pronunciation}</Text>
+            <Text style={styles.tapHint}>tap for cultural context</Text>
             {isErrorMessage ? (
               <Text style={styles.english}>{english}</Text>
             ) : (
@@ -218,14 +170,17 @@ export default function TranslationOverlay({
                 <Text style={styles.familiarityButtonText}>Familiar</Text>
               </TouchableOpacity>
             </View>
-            {/* Folklore button - only shows for special cultural items */}
+            {/* Legend button for special items */}
             {folkloreContent && (
-              <TouchableOpacity 
-                style={styles.folkloreButton} 
-                onPress={() => {
+              <TouchableOpacity
+                style={styles.folkloreButton}
+                onPress={(e) => {
+                  e.stopPropagation();
+                  console.log('✨ Folklore button pressed');
                   onFolklorePress?.();
                   setViewState(3);
                 }}
+                activeOpacity={0.8}
               >
                 <Text style={styles.folkloreButtonText}>✨ Discover the Legend</Text>
               </TouchableOpacity>
@@ -406,6 +361,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#fff',
     fontFamily: 'Lexend_500Medium',
+  },
+  tapHint: {
+    fontSize: 13,
+    color: 'rgba(254, 250, 220, 0.6)',
+    fontFamily: 'Lexend_300Light',
+    marginTop: 12,
+    letterSpacing: 1,
   },
   scanningText: {
     color: '#fefadc',
